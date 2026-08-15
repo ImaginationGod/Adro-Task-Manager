@@ -148,10 +148,10 @@ const TaskForm = ({
             };
 
 
-            console.log(
-                "TASK DATA BEING SENT:",
-                taskData
-            );
+            // console.log(
+            //     "TASK DATA BEING SENT:",
+            //     taskData
+            // );
 
 
             await onSubmit?.(

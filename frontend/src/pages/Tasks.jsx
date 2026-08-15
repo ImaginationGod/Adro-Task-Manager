@@ -120,10 +120,10 @@ const Tasks = () => {
                     : null
             };
 
-            console.log(
-                "TASK DATA BEING SENT:",
-                taskData
-            );
+            // console.log(
+            //     "TASK DATA BEING SENT:",
+            //     taskData
+            // );
 
             let response;
 
