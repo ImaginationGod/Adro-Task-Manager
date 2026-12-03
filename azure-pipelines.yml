@@ -60,6 +60,14 @@ stages:
           !**/.env.*
         TargetFolder: '$(Build.ArtifactStagingDirectory)/backend'
 
+    # Include automated QA test script
+    - task: CopyFiles@2
+      displayName: 'Prepare QA Test Scripts'
+      inputs:
+        SourceFolder: '$(Build.SourcesDirectory)/tests'
+        Contents: '**'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)/tests'
+
     - task: PublishPipelineArtifact@1
       displayName: 'Publish Application Artifact'
       inputs:
@@ -82,12 +90,10 @@ stages:
           - download: current
             artifact: adro-deployment-package
 
+          # Execute automated QA test script
           - script: |
-              echo "Simulating deployment to QA..."
-              test -f "$(Pipeline.Workspace)/adro-deployment-package/frontend/index.html"
-              test -f "$(Pipeline.Workspace)/adro-deployment-package/backend/server.js"
-              echo "QA artifact verification successful."
-            displayName: 'Verify QA Artifact'
+              bash "$(Pipeline.Workspace)/adro-deployment-package/tests/qa-checks.sh" "$(Pipeline.Workspace)/adro-deployment-package"
+            displayName: 'Run Automated QA Checks'
 
 # STAGE 3: TESTING / UAT
 - stage: Testing
