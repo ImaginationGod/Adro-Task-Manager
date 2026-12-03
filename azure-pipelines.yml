@@ -1,0 +1,71 @@
+
+# Run this pipeline only when this branch is updated
+trigger:
+  - devops/multistage-cicd
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  nodeVersion: '22.x'
+
+steps:
+
+# 1. Download repository source code
+- checkout: self
+
+# 2. Install Node.js
+- task: NodeTool@0
+  displayName: 'Install Node.js'
+  inputs:
+    versionSpec: '$(nodeVersion)'
+
+# 3. Frontend: Install dependencies
+- script: npm ci
+  displayName: 'Install Frontend Dependencies'
+  workingDirectory: '$(Build.SourcesDirectory)/frontend'
+
+# 4. Frontend: Build React application
+- script: npm run build
+  displayName: 'Build Frontend'
+  workingDirectory: '$(Build.SourcesDirectory)/frontend'
+
+# 5. Backend: Install dependencies
+- script: npm ci
+  displayName: 'Install Backend Dependencies'
+  workingDirectory: '$(Build.SourcesDirectory)/backend'
+
+# 6. Backend: Basic JavaScript syntax validation
+- script: node --check server.js
+  displayName: 'Validate Backend'
+  workingDirectory: '$(Build.SourcesDirectory)/backend'
+
+# 7. Copy frontend production build
+- task: CopyFiles@2
+  displayName: 'Prepare Frontend Artifact'
+  inputs:
+    SourceFolder: '$(Build.SourcesDirectory)/frontend/dist'
+    Contents: '**'
+    TargetFolder: '$(Build.ArtifactStagingDirectory)/frontend'
+
+# 8. Copy backend source files
+- task: CopyFiles@2
+  displayName: 'Prepare Backend Artifact'
+  inputs:
+    SourceFolder: '$(Build.SourcesDirectory)/backend'
+    Contents: |
+      **
+      !node_modules/**
+      !.env
+      !.env.*
+      !**/.env
+      !**/.env.*
+    TargetFolder: '$(Build.ArtifactStagingDirectory)/backend'
+
+# 9. Publish application artifacts
+- task: PublishPipelineArtifact@1
+  displayName: 'Publish Application Artifact'
+  inputs:
+    targetPath: '$(Build.ArtifactStagingDirectory)'
+    artifact: 'adro-deployment-package'
+    publishLocation: 'pipeline'
