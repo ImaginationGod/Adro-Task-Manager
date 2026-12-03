@@ -15,7 +15,7 @@ steps:
 - checkout: self
 
 # 2. Install Node.js
-- task: NodeTool@0
+- task: NodeTool@1
   displayName: 'Install Node.js'
   inputs:
     versionSpec: '$(nodeVersion)'
