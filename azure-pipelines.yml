@@ -1,5 +1,4 @@
 
-# Run this pipeline only when this branch is updated
 trigger:
   - devops/multistage-cicd
 
@@ -9,63 +8,127 @@ pool:
 variables:
   nodeVersion: '22.x'
 
-steps:
+stages:
 
-# 1. Download repository source code
-- checkout: self
+# STAGE 1: BUILD
+- stage: Build
+  displayName: 'Build and Publish Artifact'
+  jobs:
+  - job: BuildApplication
+    displayName: 'Build Application'
+    steps:
+    - checkout: self
 
-# 2. Install Node.js
-- task: NodeTool@1
-  displayName: 'Install Node.js'
-  inputs:
-    version: '$(nodeVersion)'
+    - task: UseNode@1
+      displayName: 'Install Node.js'
+      inputs:
+        version: '$(nodeVersion)'
 
-# 3. Frontend: Install dependencies
-- script: npm ci
-  displayName: 'Install Frontend Dependencies'
-  workingDirectory: '$(Build.SourcesDirectory)/frontend'
+    - script: npm ci
+      displayName: 'Install Frontend Dependencies'
+      workingDirectory: '$(Build.SourcesDirectory)/frontend'
 
-# 4. Frontend: Build React application
-- script: npm run build
-  displayName: 'Build Frontend'
-  workingDirectory: '$(Build.SourcesDirectory)/frontend'
+    - script: npm run build
+      displayName: 'Build Frontend'
+      workingDirectory: '$(Build.SourcesDirectory)/frontend'
 
-# 5. Backend: Install dependencies
-- script: npm ci
-  displayName: 'Install Backend Dependencies'
-  workingDirectory: '$(Build.SourcesDirectory)/backend'
+    - script: npm ci
+      displayName: 'Install Backend Dependencies'
+      workingDirectory: '$(Build.SourcesDirectory)/backend'
 
-# 6. Backend: Basic JavaScript syntax validation
-- script: node --check server.js
-  displayName: 'Validate Backend'
-  workingDirectory: '$(Build.SourcesDirectory)/backend'
+    - script: node --check server.js
+      displayName: 'Validate Backend'
+      workingDirectory: '$(Build.SourcesDirectory)/backend'
 
-# 7. Copy frontend production build
-- task: CopyFiles@2
-  displayName: 'Prepare Frontend Artifact'
-  inputs:
-    SourceFolder: '$(Build.SourcesDirectory)/frontend/dist'
-    Contents: '**'
-    TargetFolder: '$(Build.ArtifactStagingDirectory)/frontend'
+    - task: CopyFiles@2
+      displayName: 'Prepare Frontend Artifact'
+      inputs:
+        SourceFolder: '$(Build.SourcesDirectory)/frontend/dist'
+        Contents: '**'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)/frontend'
 
-# 8. Copy backend source files
-- task: CopyFiles@2
-  displayName: 'Prepare Backend Artifact'
-  inputs:
-    SourceFolder: '$(Build.SourcesDirectory)/backend'
-    Contents: |
-      **
-      !node_modules/**
-      !.env
-      !.env.*
-      !**/.env
-      !**/.env.*
-    TargetFolder: '$(Build.ArtifactStagingDirectory)/backend'
+    - task: CopyFiles@2
+      displayName: 'Prepare Backend Artifact'
+      inputs:
+        SourceFolder: '$(Build.SourcesDirectory)/backend'
+        Contents: |
+          **
+          !node_modules/**
+          !.env
+          !.env.*
+          !**/.env
+          !**/.env.*
+        TargetFolder: '$(Build.ArtifactStagingDirectory)/backend'
 
-# 9. Publish application artifacts
-- task: PublishPipelineArtifact@1
-  displayName: 'Publish Application Artifact'
-  inputs:
-    targetPath: '$(Build.ArtifactStagingDirectory)'
-    artifact: 'adro-deployment-package'
-    publishLocation: 'pipeline'
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publish Application Artifact'
+      inputs:
+        targetPath: '$(Build.ArtifactStagingDirectory)'
+        artifact: 'adro-deployment-package'
+        publishLocation: 'pipeline'
+
+# STAGE 2: QA
+- stage: QA
+  displayName: 'QA Deployment'
+  dependsOn: Build
+  jobs:
+  - deployment: QADeployment
+    displayName: 'Deploy to QA (Simulation)'
+    environment: QA
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: adro-deployment-package
+
+          - script: |
+              echo "Simulating deployment to QA..."
+              test -f "$(Pipeline.Workspace)/adro-deployment-package/frontend/index.html"
+              test -f "$(Pipeline.Workspace)/adro-deployment-package/backend/server.js"
+              echo "QA artifact verification successful."
+            displayName: 'Verify QA Artifact'
+
+# STAGE 3: TESTING / UAT
+- stage: Testing
+  displayName: 'Testing and UAT'
+  dependsOn: QA
+  jobs:
+  - deployment: TestingDeployment
+    displayName: 'Deploy to Testing (Simulation)'
+    environment: Testing
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: adro-deployment-package
+
+          - script: |
+              echo "Simulating deployment to Testing..."
+              test -f "$(Pipeline.Workspace)/adro-deployment-package/frontend/index.html"
+              test -f "$(Pipeline.Workspace)/adro-deployment-package/backend/server.js"
+              echo "Testing artifact verification successful."
+            displayName: 'Verify Testing Artifact'
+
+# STAGE 4: PRODUCTION
+- stage: Production
+  displayName: 'Production Deployment'
+  dependsOn: Testing
+  jobs:
+  - deployment: ProductionDeployment
+    displayName: 'Deploy to Production (Simulation)'
+    environment: Production
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: adro-deployment-package
+
+          - script: |
+              echo "Simulating deployment to Production..."
+              test -f "$(Pipeline.Workspace)/adro-deployment-package/frontend/index.html"
+              test -f "$(Pipeline.Workspace)/adro-deployment-package/backend/server.js"
+              echo "Production artifact verification successful."
+            displayName: 'Verify Production Artifact'
