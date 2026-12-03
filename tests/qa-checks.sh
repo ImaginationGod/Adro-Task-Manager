@@ -17,6 +17,14 @@ fi
 
 echo "PASSED: Frontend index.html exists."
 
+# TEMPORARY TEST: Intentionally fail QA
+echo "Running intentional failure test..."
+
+if [ ! -f "$ARTIFACT_PATH/frontend/this-file-does-not-exist.html" ]; then
+    echo "FAILED: Intentional QA failure demonstration."
+    exit 1
+fi
+
 # Check 2: Frontend assets
 echo "Checking frontend assets..."
 
