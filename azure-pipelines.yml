@@ -50,6 +50,8 @@ stages:
     - script: npm run build
       displayName: 'Build Frontend'
       workingDirectory: '$(Build.SourcesDirectory)/frontend'
+      env:
+        VITE_API_URL: $(VITE_API_URL)
 
     - script: npm ci
       displayName: 'Install Backend Dependencies'
