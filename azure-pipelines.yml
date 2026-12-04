@@ -5,8 +5,9 @@ trigger:
 pool:
   vmImage: ubuntu-latest
 
+# Load variables and secret from Azure DevOps Library
 variables:
-  nodeVersion: '22.x'
+  - group: adro-pipeline-config
 
 stages:
 
@@ -23,6 +24,24 @@ stages:
       displayName: 'Install Node.js'
       inputs:
         version: '$(nodeVersion)'
+
+    # Demonstrate normal pipeline variables
+    - script: |
+        echo "Application: $(appName)"
+        echo "Node.js version configured: $(nodeVersion)"
+      displayName: 'Read Pipeline Variables'
+
+    # Verify secret variable without printing its value
+    - script: |
+        if [ -z "$DEMO_API_TOKEN" ]; then
+          echo "Secret variable is missing."
+          exit 1
+        fi
+
+        echo "Secret variable was successfully provided."
+      displayName: 'Verify Secret Variable'
+      env:
+        DEMO_API_TOKEN: $(DEMO_API_TOKEN)
 
     - script: npm ci
       displayName: 'Install Frontend Dependencies'
